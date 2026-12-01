@@ -784,7 +784,7 @@ body.admin .admin-only-block { display: block; }
     <button class="hamburger" id="hamburger-btn" onclick="toggleMobileNav()" aria-label="Meni">
       <span></span><span></span><span></span>
     </button>
-    <div class="topbar-logo">
+    <div class="topbar-logo" style="cursor:pointer" onclick="showPage(currentUser?.tip === 'admin' ? 'admin-pregled' : 'vlasnik-pregled')">
       <div class="topbar-logo-mark">eZ</div>
       e-ZEV
     </div>
@@ -3172,6 +3172,7 @@ function popuniMobilniMeni() {
   const jeAdmin = currentUser?.tip === 'admin';
 
   const sveStavke = [
+    { id: 'vlasnik-pregled', icon: 'ti-layout-dashboard', naziv: 'Pregled', samo: 'vlasnik' },
     { id: 'glasanje', icon: 'ti-checkup-list', naziv: 'Glasanje online', samo: 'vlasnik' },
     { id: 'prijave', icon: 'ti-tool', naziv: 'Prijava problema', samo: 'vlasnik' },
     { id: 'savjetnik', icon: 'ti-message-chatbot', naziv: 'Virtuelni savjetnik', samo: 'vlasnik' },

@@ -1620,6 +1620,28 @@ body.admin .admin-only-block { display: block; }
   </div>
 </div>
 
+<!-- Modal: Produženje trajanja glasanja -->
+<div class="modal-overlay" id="modal-produzi-anketu">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-title">
+      <i class="ti ti-calendar-plus" style="color:var(--accent)"></i> Produži glasanje
+    </div>
+    <div id="produzi-info" style="padding:12px 14px;background:var(--bg3);border-radius:var(--radius);font-size:13px;color:var(--text2);margin-bottom:16px"></div>
+    <div class="field">
+      <label>Novi datum završetka</label>
+      <input type="date" id="produzi-datum">
+    </div>
+    <div id="produzi-error" style="display:none;background:var(--red-bg);border:1px solid rgba(240,90,90,0.25);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--red);margin-bottom:4px"></div>
+    <input type="hidden" id="produzi-anketa-id">
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-produzi-anketu')">Odustani</button>
+      <button class="btn btn-primary" onclick="potvrdiProduzenje()">
+        <i class="ti ti-check"></i> Produži
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- Modal: Prikaz pristupnih podataka -->
 <div class="modal-overlay" id="modal-pristupni-podaci">
   <div class="modal" style="max-width:420px;text-align:center">
@@ -3540,6 +3562,7 @@ function renderAdminGlasanje() {
           <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
             <button class="btn btn-sm" onclick="prikaziRezultate('${a.id}')"><i class="ti ti-chart-bar"></i> Rezultati</button>
             <button class="btn btn-sm" onclick="rekonstruisiGlasove('${a.id}')" title="Rekonstruiši glasove iz detalja (ispravlja moguće greške u brojanju)"><i class="ti ti-refresh"></i> Rekonstruiši</button>
+            <button class="btn btn-sm" onclick="otvoriProduzenje('${a.id}')" title="${zatvorena ? 'Ponovo otvori glasanje s novim rokom' : 'Produži rok glasanja'}"><i class="ti ti-calendar-plus"></i> ${zatvorena ? 'Ponovo otvori' : 'Produži'}</button>
             ${!zatvorena ? `<button class="btn btn-sm btn-danger" onclick="zatvoriAnketu('${a.id}')"><i class="ti ti-lock"></i> Zatvori</button>` : ''}
             <button class="btn btn-sm btn-danger" onclick="obrisiAnketu('${a.id}')"><i class="ti ti-trash"></i></button>
           </div>
@@ -3733,6 +3756,41 @@ async function rekonstruisiGlasove(id) {
   a.glasovi = noviGlasovi;
 
   toast('Glasovi rekonstruisani iz detalja.', 'success');
+  renderAdminGlasanje();
+  window.spremiUFirestore('ankete');
+}
+
+function otvoriProduzenje(id) {
+  const a = DB.ankete.find(a => a.id === id);
+  if (!a) return;
+  document.getElementById('produzi-anketa-id').value = id;
+  document.getElementById('produzi-error').style.display = 'none';
+  const zatvorena = a.zatvorena || new Date(a.krajDatum) < new Date();
+  document.getElementById('produzi-info').innerHTML =
+    `<strong>${a.pitanje}</strong><br>${a.zevNaziv} · Trenutni rok: ${new Date(a.krajDatum).toLocaleDateString('bs-BA')}` +
+    (zatvorena ? '<br><span style="color:var(--accent)">Glasanje je zatvoreno — novim rokom će se ponovo otvoriti. Postojeći glasovi se čuvaju.</span>' : '');
+  // Predloži rok za 7 dana od danas (ili od trenutnog roka, ako je kasniji)
+  const osnova = new Date(Math.max(Date.now(), new Date(a.krajDatum).getTime()));
+  osnova.setDate(osnova.getDate() + 7);
+  document.getElementById('produzi-datum').value = osnova.toISOString().slice(0, 10);
+  openModal('modal-produzi-anketu');
+}
+
+function potvrdiProduzenje() {
+  const id = document.getElementById('produzi-anketa-id').value;
+  const datum = document.getElementById('produzi-datum').value;
+  const errEl = document.getElementById('produzi-error');
+  const a = DB.ankete.find(a => a.id === id);
+  if (!a) return;
+  if (!datum) { errEl.textContent = 'Odaberite novi datum završetka.'; errEl.style.display = 'block'; return; }
+  if (new Date(datum) <= new Date(new Date().toISOString().slice(0, 10))) {
+    errEl.textContent = 'Novi datum mora biti u budućnosti.'; errEl.style.display = 'block'; return;
+  }
+  a.krajDatum = datum;
+  a.zatvorena = false;
+  a.aktivna = true;
+  closeModal('modal-produzi-anketu');
+  toast('Rok glasanja produžen do ' + new Date(datum).toLocaleDateString('bs-BA') + '.', 'success');
   renderAdminGlasanje();
   window.spremiUFirestore('ankete');
 }
